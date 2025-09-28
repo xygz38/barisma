@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>🧸 Barışma Oyunu</title>
+  <style>
+    :root{--bg:#f7f3f8;--card:#fff;--accent:#ff7aa2;--accent-dark:#ff4f82;--muted:#6b7280}
+    *{box-sizing:border-box;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,'Helvetica Neue',Arial}
+    html,body{height:100%}
+    body{margin:0;background:linear-gradient(180deg,#fff 0%,var(--bg) 100%);display:flex;align-items:center;justify-content:center;padding:24px}
+
+    .card{width:100%;max-width:720px;background:var(--card);border-radius:20px;box-shadow:0 10px 30px rgba(18,18,18,0.08);padding:36px;text-align:center}
+    .teddy-wrap{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:18px}
+
+    .teddy{
+      width:160px;height:160px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:72px;background:linear-gradient(145deg,#ffeeda,#ffd5c4);box-shadow:inset 0 -6px 18px rgba(0,0,0,0.06),0 8px 20px rgba(0,0,0,0.06);transition:transform 400ms cubic-bezier(.22,.9,.2,1);margin:auto
+    }
+
+    h1{margin:8px 0 0;font-size:22px}
+    p.lead{color:var(--muted);margin:6px 0 18px}
+
+    .controls{display:flex;gap:14px;align-items:center;justify-content:center;margin-top:12px}
+    .btn{
+      padding:14px 26px;border-radius:999px;border:0;font-weight:700;cursor:pointer;outline:none;transition:transform 180ms ease, box-shadow 180ms ease;box-shadow:0 6px 18px rgba(99,102,241,0.08);
+      background:linear-gradient(180deg,white,#f8f9ff);
+    }
+    .btn-e{background:linear-gradient(180deg,var(--accent),var(--accent-dark));color:white;color:#fff}
+    .btn-h{background:transparent;border:2px solid #e6e6e9;color:#111}
+
+    .btn:active{transform:translateY(2px)}
+
+    .final-overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(4,4,8,0.45);backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity 300ms}
+    .final-overlay.show{opacity:1;pointer-events:auto}
+    .final{background:linear-gradient(180deg,#fff,#fff);padding:28px;border-radius:16px;max-width:520px;text-align:center;box-shadow:0 18px 60px rgba(2,6,23,0.45)}
+    .final h2{margin:0 0 8px}
+    .final p{margin:0 0 12px;color:var(--muted)}
+    .small{font-size:13px;color:#94a3b8}
+
+    .confetti {position:absolute;left:0;right:0;top:0;bottom:0;pointer-events:none;overflow:hidden}
+    .confetti span{position:absolute;width:10px;height:14px;opacity:0.95;transform:translateY(-10px);animation:fall 1300ms linear forwards}
+    @keyframes fall{to{transform:translateY(110vh) rotate(540deg);opacity:1}}
+
+    @media (max-width:480px){.teddy{width:120px;height:120px;font-size:52px}.btn{padding:12px 18px}}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="teddy-wrap">
+      <div id="teddy" class="teddy" aria-hidden="true">🧸</div>
+      <h1>Barışalım mı?</h1>
+      <p class="lead">Biraz oyun, biraz tatlılık... Cevabın ne olsun?</p>
+      <div class="controls" role="group" aria-label="Seçenekler">
+        <button id="btnHayir" class="btn btn-h" aria-pressed="false">Hayır</button>
+        <button id="btnEvet" class="btn btn-e" aria-pressed="false">Evet</button>
+      </div>
+      <p class="small">("Hayır" dedikçe <strong>Evet</strong> büyüyor... Sonunda sürpriz mesaj gelecek!)</p>
+    </div>
+  </div>
+
+  <div id="overlay" class="final-overlay" role="dialog" aria-modal="true">
+    <div class="final">
+      <h2 id="finalTitle">Biliyordum... ❤️</h2>
+      <p id="finalText">Evet diyeceğini biliyordum. Teşekkür ederim, seni çok seviyorum ve seni asla üzmeyeceğim.</p>
+      <p class="small">İstersen bu mesajı kopyalayıp paylaşabilirsin.</p>
+      <div style="margin-top:12px;display:flex;gap:10px;justify-content:center">
+        <button id="btnClose" class="btn">Kapat</button>
+        <button id="btnCopy" class="btn btn-e">Mesajı Kopyala</button>
+      </div>
+    </div>
+    <div id="confetti" class="confetti" aria-hidden="true"></div>
+  </div>
+
+  <script>
+    const btnHayir = document.getElementById('btnHayir');
+    const btnEvet = document.getElementById('btnEvet');
+    const teddy = document.getElementById('teddy');
+    const overlay = document.getElementById('overlay');
+    const finalText = document.getElementById('finalText');
+    const btnClose = document.getElementById('btnClose');
+    const btnCopy = document.getElementById('btnCopy');
+    const confetti = document.getElementById('confetti');
+
+    let hayirScale = 1;
+    let evetScale = 1;
+
+    const HAYIR_MIN = 0.45;
+    const EVET_MAX = 3.2;
+
+    function updateScales(){
+      btnHayir.style.transform = `scale(${hayirScale})`;
+      btnEvet.style.transform = `scale(${evetScale})`;
+      btnHayir.setAttribute('aria-pressed', hayirScale < 0.95);
+      btnEvet.setAttribute('aria-pressed', evetScale > 1.05);
+    }
+
+    btnHayir.addEventListener('click', ()=>{
+      teddy.style.transform = 'translateY(-8px) scale(1.02)';
+      setTimeout(()=> teddy.style.transform = '' , 250);
+
+      hayirScale = Math.max(HAYIR_MIN, hayirScale * 0.84);
+      evetScale = Math.min(EVET_MAX, evetScale * 1.18);
+      updateScales();
+
+      btnEvet.animate([{transform:`scale(${evetScale*0.98})`},{transform:`scale(${evetScale})`}],{duration:240,easing:'ease-out'});
+    });
+
+    btnEvet.addEventListener('click', ()=>{
+      showFinal();
+    });
+
+    function showFinal(){
+      overlay.classList.add('show');
+      createConfetti(24);
+      document.querySelector('.final').animate([{transform:'translateY(10px) scale(.98)'},{transform:'translateY(0) scale(1)'}],{duration:400,easing:'cubic-bezier(.2,.9,.2,1)'});
+    }
+
+    btnClose.addEventListener('click', ()=>{
+      overlay.classList.remove('show');
+      confetti.innerHTML='';
+    });
+
+    btnCopy.addEventListener('click', ()=>{
+      const text = finalText.textContent;
+      navigator.clipboard && navigator.clipboard.writeText(text).then(()=>{
+        btnCopy.textContent='Kopyalandı!';
+        setTimeout(()=>btnCopy.textContent='Mesajı Kopyala',1200);
+      }).catch(()=>{
+        alert('Kopyalama desteklenmiyor, metni elle seçip kopyalayabilirsin.');
+      });
+    });
+
+    function rand(min,max){return Math.random()*(max-min)+min}
+    function createConfetti(n){
+      const colors = ['#FF6B6B','#FFD93D','#6BCB77','#4D96FF','#FF7AA2','#B388EB'];
+      confetti.innerHTML='';
+      for(let i=0;i<n;i++){
+        const s = document.createElement('span');
+        s.style.left = `${rand(5,95)}%`;
+        s.style.top = `${-rand(1,10)}%`;
+        s.style.width = `${rand(6,12)}px`;
+        s.style.height = `${rand(8,16)}px`;
+        s.style.background = colors[Math.floor(rand(0,colors.length))];
+        s.style.transform = `rotate(${rand(0,360)}deg)`;
+        s.style.animationDuration = `${rand(1000,1700)}ms`;
+        confetti.appendChild(s);
+      }
+      setTimeout(()=> confetti.innerHTML='', 1700);
+    }
+
+    updateScales();
+
+    document.addEventListener('keydown', (e)=>{
+      if(e.key==='ArrowLeft' || e.key==='h') btnHayir.click();
+      if(e.key==='Enter' || e.key===' ') btnEvet.click();
+    });
+  </script>
+</body>
+</html>
